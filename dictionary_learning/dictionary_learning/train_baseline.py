@@ -126,6 +126,8 @@ if __name__ == "__main__":
     parser.add_argument("--mu", type=float, default=1e-1)
     parser.add_argument("--temp_alpha", type=float, default=0.1)
     parser.add_argument("--k", type=int, default=20)
+    parser.add_argument("--n-ctxs", type=int, default=1000)
+    parser.add_argument("--ctx-len", type=int, default=256)
     parser.add_argument("--sparsemax", action="store_true")
     parser.add_argument("--contrastive", action="store_true")
     parser.add_argument("--temporal", action="store_true")
@@ -182,11 +184,11 @@ if __name__ == "__main__":
         model=model,
         submodule=submodule,
         d_submodule=activation_dim,  # output dimension of the model component
-        n_ctxs=1000,  # you can set this higher or lower depending on your available memory
+        n_ctxs=args.n_ctxs,  # you can set this higher or lower depending on your available memory
         device=device,
         remove_bos=True,  # FIXME: removed bos
         temporal=False,
-        ctx_len=256,
+        ctx_len=args.ctx_len,
     )  # buffer will yield batches of tensors of dimension = submodule's output dimension
 
     trainer_cfg = {
