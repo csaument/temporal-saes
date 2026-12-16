@@ -28,7 +28,6 @@ def eval_saes(
     trainer_cfg,
     n_inputs: int,
     device: str,
-    output_dir: str,
     overwrite_prev_results: bool = False,
     transcoder: bool = False,
 ) -> dict:
@@ -104,9 +103,7 @@ def eval_saes(
 
     print(eval_results)
 
-    os.makedirs(output_dir, exist_ok=True)
-
-    output_filename = os.path.join(output_dir, "eval_results.json")
+    output_filename = f"eval_results.json"
     with open(output_filename, "w") as f:
         json.dump(eval_results, f)
 
@@ -117,7 +114,6 @@ def eval_saes(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--activation-store-dir", type=str, default="activations")
-    parser.add_argument("--device", type=str, default="cuda:0")
     parser.add_argument("--model", type=str, default="EleutherAI/pythia-160m")
     parser.add_argument("--layer", type=int, default=8)
     parser.add_argument("--dict-size", type=int, default=16384)
@@ -159,7 +155,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    device = args.device
+    device = "cuda:0"
     model_name = args.model  # can be any Huggingface model
 
     model = LanguageModel(
@@ -193,7 +189,6 @@ if __name__ == "__main__":
         remove_bos=True,  # FIXME: removed bos
         temporal=False,
         ctx_len=args.ctx_len,
-        refresh_batch_size=8,
     )  # buffer will yield batches of tensors of dimension = submodule's output dimension
 
     trainer_cfg = {
@@ -245,8 +240,7 @@ if __name__ == "__main__":
     )
 
     ae, trainer_cfg = load_dictionary(
-        os.path.join(args.save_path, args.run_name, "trainer_0"),
-        device,
+        f"../../checkpoints/{args.run_name}/trainer_0", device
     )
     ae.temporal = False
     eval_saes(
@@ -255,6 +249,5 @@ if __name__ == "__main__":
         trainer_cfg,
         demo_config.eval_num_inputs,
         device,
-        output_dir=os.path.join(args.save_path, args.run_name),
         overwrite_prev_results=True,
     )
