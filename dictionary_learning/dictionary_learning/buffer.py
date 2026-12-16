@@ -47,6 +47,9 @@ class EvalActivationBuffer:
                     "d_submodule cannot be inferred and must be specified directly"
                 )
 
+        if temporal not in (None, "p", "r"):
+            raise ValueError("temporal must be None, 'p', or 'r'")
+
         self.data = data
         self.model = model
         self.submodule = submodule
@@ -62,7 +65,7 @@ class EvalActivationBuffer:
         self.temporal = temporal
 
         self.activations = t.empty(0, d_submodule, device=device, dtype=model.dtype)
-        if self.temporal:
+        if self.temporal in ("p", "r"):
             self.activations = t.empty(
                 0, 2, d_submodule, device=device, dtype=model.dtype
             )
@@ -147,19 +150,20 @@ class EvalActivationBuffer:
                     f"reserved={t.cuda.memory_reserved() / 2**30:.2f} GiB"
                 )
                 with self.model.trace(
-                    self.text_batch(),
+                    texts,
                     **tracer_kwargs,
                     invoker_args={"truncation": True, "max_length": self.ctx_len},
-                ):
+                ) as tracer:
+                    input = self.model.inputs.save()
+
                     if self.io == "in":
                         hidden_states = self.submodule.inputs[0].save()
                     else:
                         hidden_states = self.submodule.output.save()
-                    input = self.model.inputs.save()
 
-                    self.submodule.output.stop()
-            attn_mask = input.value[1]["attention_mask"]
-            hidden_states = hidden_states.value
+                    tracer.stop()
+            attn_mask = input[1]["attention_mask"]
+            # hidden_states = hidden_states.value
             if isinstance(hidden_states, tuple):
                 hidden_states = hidden_states[0]
 
@@ -221,7 +225,7 @@ class ActivationBuffer:
         out_batch_size=8192,  # size of batches in which to yield activations
         device="cpu",  # device on which to store the activations
         remove_bos: bool = False,
-        temporal: str = "None",
+        temporal: str | None = None,
     ):
 
         if io not in ["in", "out"]:
@@ -362,7 +366,7 @@ class ActivationBuffer:
                     texts,
                     **tracer_kwargs,
                     invoker_args={"truncation": True, "max_length": self.ctx_len},
-                ):
+                ) as tracer:
                     input = self.model.inputs.save()
 
                     if self.io == "in":
@@ -370,9 +374,9 @@ class ActivationBuffer:
                     else:
                         hidden_states = self.submodule.output.save()
 
-                    self.submodule.output.stop()
-            attn_mask = input.value[1]["attention_mask"]
-            hidden_states = hidden_states.value
+                    tracer.stop()
+            attn_mask = input[1]["attention_mask"]
+            # hidden_states = hidden_states.value
             print("attention_mask:", attn_mask.shape, attn_mask.dtype)
             print("hidden_states:", hidden_states.shape)
             if isinstance(hidden_states, tuple):
@@ -582,7 +586,7 @@ class HeadActivationBuffer:
                         )
 
             # Apply attention mask
-            attn_mask = input.value[1]["attention_mask"]
+            attn_mask = input[1]["attention_mask"]
             hidden_states = hidden_states[attn_mask != 0]
 
             # Save results
