@@ -125,6 +125,27 @@ class EvalActivationBuffer:
 
         while current_idx < self.activation_buffer_size:
             with t.no_grad():
+                texts = self.text_batch()
+
+                tokens = self.model.tokenizer(
+                    texts,
+                    return_tensors="pt",
+                    max_length=self.ctx_len,
+                    padding=True,
+                    truncation=True,
+                )
+
+                print(
+                    f"refresh_batch_size={len(texts)} "
+                    f"input_ids={tuple(tokens['input_ids'].shape)} "
+                    f"attention_mask={tuple(tokens['attention_mask'].shape)} "
+                    f"ctx_len={self.ctx_len}"
+                )
+
+                print(
+                    f"GPU allocated={t.cuda.memory_allocated() / 2**30:.2f} GiB "
+                    f"reserved={t.cuda.memory_reserved() / 2**30:.2f} GiB"
+                )
                 with self.model.trace(
                     self.text_batch(),
                     **tracer_kwargs,
@@ -314,20 +335,46 @@ class ActivationBuffer:
 
         while current_idx < self.activation_buffer_size:
             with t.no_grad():
+                texts = self.text_batch()
+
+                if t.cuda.is_available():
+                    print(
+                        f"GPU allocated={t.cuda.memory_allocated() / 2**30:.2f} GiB "
+                        f"reserved={t.cuda.memory_reserved() / 2**30:.2f} GiB"
+                    )
+
+                print(
+                    f"refresh_batch_size={len(texts)} "
+                    f"ctx_len={self.ctx_len} "
+                    f"max_input_tokens={len(texts) * self.ctx_len}"
+                )
+                tokens = self.model.tokenizer(
+                    texts,
+                    return_tensors="pt",
+                    max_length=self.ctx_len,
+                    padding=True,
+                    truncation=True,
+                )
+
+                print("input_ids:", tuple(tokens["input_ids"].shape))
+                print("attention_mask:", tuple(tokens["attention_mask"].shape))
                 with self.model.trace(
-                    self.text_batch(),
+                    texts,
                     **tracer_kwargs,
                     invoker_args={"truncation": True, "max_length": self.ctx_len},
                 ):
+                    input = self.model.inputs.save()
+
                     if self.io == "in":
                         hidden_states = self.submodule.inputs[0].save()
                     else:
                         hidden_states = self.submodule.output.save()
-                    input = self.model.inputs.save()
 
                     self.submodule.output.stop()
             attn_mask = input.value[1]["attention_mask"]
             hidden_states = hidden_states.value
+            print("attention_mask:", attn_mask.shape, attn_mask.dtype)
+            print("hidden_states:", hidden_states.shape)
             if isinstance(hidden_states, tuple):
                 hidden_states = hidden_states[0]
 
@@ -419,7 +466,7 @@ class HeadActivationBuffer:
         ctx_len=128,  # length of each context
         refresh_batch_size=512,  # size of batches in which to process the data when adding to buffer
         out_batch_size=8192,  # size of batches in which to yield activations
-        device="cpu",  # device on which to store the activations
+        device="cuda:0",  # device on which to store the activations
         apply_W_O=False,
         remote=False,
     ):

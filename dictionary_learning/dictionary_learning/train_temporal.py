@@ -1,5 +1,6 @@
 import os
-from nnsight import LanguageModel
+from nnsight import TransformersModel
+from transformers import AutoTokenizer
 from dictionary_learning import ActivationBuffer, AutoEncoder, EvalActivationBuffer
 from dictionary_learning.trainers import StandardTrainer
 from dictionary_learning.trainers import (
@@ -48,7 +49,14 @@ def eval_saes(
     sae_batch_size = loss_recovered_batch_size * context_length
     dtype = demo_config.LLM_CONFIG[model_name].dtype
 
-    model = LanguageModel(model_name, dispatch=True, device_map=device)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+    model = TransformersModel(
+        model_name,
+        task="text-generation",
+        tokenizer=tokenizer,
+        device_map=device,
+    )
     model = model.to(dtype=dtype)
 
     buffer_size = n_inputs
@@ -148,17 +156,23 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dataset", type=str, nargs="+", default=["fineweb", "lmsys_chat"]
     )
+    parser.add_argument("--device", type=str, default="cuda:0")
+    parser.add_argument("--dict-size", type=int, default=16384)
 
     parser.add_argument(
         "--save-path", type=str, help="Checkpoints directory for trained SAEs"
     )
     args = parser.parse_args()
 
-    device = "cuda:0"
+    device = args.device
     model_name = args.model  # can be any Huggingface model
 
-    model = LanguageModel(
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+    model = TransformersModel(
         model_name,
+        task="text-generation",
+        tokenizer=tokenizer,
         device_map=device,
     )
 
@@ -171,7 +185,7 @@ if __name__ == "__main__":
         exit(1)
     activation_dim = model.config.hidden_size  # 768 # output dimension of the MLP
     # dictionary_size = args.expansion_factor * activation_dim
-    dictionary_size = 16384
+    dictionary_size = args.dict_size
 
     # data must be an iterator that outputs strings
     data = iter(
@@ -188,6 +202,7 @@ if __name__ == "__main__":
         remove_bos=True,  # FIXME: removed bos
         temporal=args.temporal,
         ctx_len=256,
+        refresh_batch_size=8,
     )  # buffer will yield batches of tensors of dimension = submodule's output dimension
 
     trainer_cfg = {
