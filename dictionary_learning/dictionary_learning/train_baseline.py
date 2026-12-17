@@ -28,6 +28,7 @@ def eval_saes(
     trainer_cfg,
     n_inputs: int,
     device: str,
+    output_dir: str,
     overwrite_prev_results: bool = False,
     transcoder: bool = False,
 ) -> dict:
@@ -103,7 +104,9 @@ def eval_saes(
 
     print(eval_results)
 
-    output_filename = f"eval_results.json"
+    os.makedirs(output_dir, exist_ok=True)
+
+    output_filename = os.path.join(output_dir, "eval_results.json")
     with open(output_filename, "w") as f:
         json.dump(eval_results, f)
 
@@ -149,18 +152,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dataset", type=str, nargs="+", default=["fineweb", "lmsys_chat"]
     )
-
+    parser.add_argument("--device", type=str, default="cuda:0")
     parser.add_argument(
         "--save-path", type=str, help="Checkpoints directory for trained SAEs"
     )
     args = parser.parse_args()
 
-    device = "cuda:0"
+    device = args.device
     model_name = args.model  # can be any Huggingface model
 
     model = LanguageModel(
         model_name,
-        tokenizer=model_name,
         device_map=device,
     )
 

@@ -148,13 +148,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dataset", type=str, nargs="+", default=["fineweb", "lmsys_chat"]
     )
+    parser.add_argument("--device", type=str, default="cuda:0")
+    parser.add_argument("--dict-size", type=int, default=16384)
 
     parser.add_argument(
         "--save-path", type=str, help="Checkpoints directory for trained SAEs"
     )
     args = parser.parse_args()
 
-    device = "cuda:0"
+    device = args.device
     model_name = args.model  # can be any Huggingface model
 
     model = LanguageModel(
