@@ -242,7 +242,7 @@ if __name__ == "__main__":
     )
 
     ae, trainer_cfg = load_dictionary(
-        f"../../checkpoints/{args.run_name}/trainer_0", device
+        f"../../checkpoints-smoke/{args.run_name}/trainer_0", device
     )
     ae.temporal = False
     eval_saes(
@@ -251,5 +251,6 @@ if __name__ == "__main__":
         trainer_cfg,
         demo_config.eval_num_inputs,
         device,
-        overwrite_prev_results=True,
+        output_dir=os.path.join(args.save_path, args.run_name, "eval"),
+        overwrite_prev_results=False,
     )
